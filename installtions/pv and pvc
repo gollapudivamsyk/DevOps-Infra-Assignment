@@ -1,0 +1,88 @@
+Step 1: Prerequisites
+
+You already installed the EFS CSI driver add-on in your EKS cluster.
+You have an EFS File System ID (e.g., fs-12345678).
+Your EKS worker nodes (or ENIs) have access to EFS via security groups.
+
+
+StorageClass for EFS:
+
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: cap-plt-np-efs-sc
+provisioner: efs.csi.aws.com
+parameters:
+  provisioningMode: efs-ap        # must be this exact value
+  fileSystemId: fs-09a84a38b713c74f8
+  directoryPerms: "777"
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+
+
+
+
+
+ Create PersistentVolume (PV)
+
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: efs-pv
+spec:
+  capacity:
+    storage: 5Gi    # logical, EFS is elastic so no hard limit
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: efs-sc
+  csi:
+    driver: efs.csi.aws.com
+    volumeHandle: fs-12345678   # <-- replace with your EFS FileSystemId
+
+
+ Create PersistentVolumeClaim (PVC)
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: efs-pvc
+  namespace: default
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: efs-sc
+  resources:
+    requests:
+      storage: 5Gi
+
+
+ Use PVC in a Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-app
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: my-app
+  template:
+    metadata:
+      labels:
+        app: my-app
+    spec:
+      containers:
+      - name: my-app
+        image: nginx
+        ports:
+        - containerPort: 80
+        volumeMounts:
+        - name: efs-storage
+          mountPath: /usr/share/nginx/html   # mount path inside container
+      volumes:
+      - name: efs-storage
+        persistentVolumeClaim:
+          claimName: efs-pvc

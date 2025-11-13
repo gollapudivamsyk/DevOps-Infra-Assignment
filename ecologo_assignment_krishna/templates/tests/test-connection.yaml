@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "ecologo_assignment_krishna.fullname" . }}-test-connection"
+  labels:
+    {{- include "ecologo_assignment_krishna.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+spec:
+  containers:
+    - name: wget
+      image: busybox
+      command: ['wget']
+      args: ['{{ include "ecologo_assignment_krishna.fullname" . }}:{{ .Values.service.port }}']
+  restartPolicy: Never
